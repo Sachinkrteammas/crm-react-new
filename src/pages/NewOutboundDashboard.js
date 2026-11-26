@@ -214,9 +214,10 @@ const NewOutboundDashboard = () => {
   const handleViewClick = async () => {
     if (
       (userType === "Super-Admin" || userType === "Admin") &&
-      (!selectedClient || selectedClient === "null" || selectedClient === "")
+      (!selectedClient || selectedClient === null  || selectedClient === "")
     ) {
-      alert("Please select a client first.");
+
+      
       return;
     }
     if (!activeCompanyId) {
@@ -261,14 +262,30 @@ const NewOutboundDashboard = () => {
   // ============================================
   // ✅ DERIVED: raw rows -> dashboard metrics
   // ============================================
+  // Smartping C2P CDR data me call connected maanli jaati hai agar:
+  //  1) status/flag "patched" hai, ya
+  //  2) us call ki recording URL hai (baaki statuses me yehi connected signal hai).
+  // Baaki sab calls not connected.
   const isConnected = (r) => {
-    const s = String(r.call_status || "").toLowerCase();
-    return (
-      s.includes("answer") ||
-      s.includes("connect") ||
-      s === "success" ||
-      s === "completed"
-    );
+    if (!r) return false;
+
+    const normalize = (value) => String(value ?? "").trim().toLowerCase();
+
+    // Kuch payloads me patched ek flag ke taur par aata hai
+    const patchedFlag = normalize(r.patched ?? r.is_patched);
+    if (["1", "true", "yes", "y", "patched"].includes(patchedFlag)) {
+      return true;
+    }
+
+    // Ya call_status / call_type ki value "patched" hoti hai
+    const patchedStatus = [r.call_status, r.call_type]
+      .map(normalize)
+      .some((value) => value === "patched" || value.startsWith("patched "));
+    if (patchedStatus) return true;
+
+    // Patched nahi hai to recording URL hona chaahiye -> connected
+    const recording = normalize(r.recording);
+    return Boolean(recording) && !["null", "none", "-", "n/a", "na"].includes(recording);
   };
 
   const isQualified = (r) => {
