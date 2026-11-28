@@ -131,6 +131,64 @@ def parse_time(value):
     return None
 
 
+RECORDING_KEYS = (
+    "recording",
+    "recording_url",
+    "call_recording_url",
+    "recording_path",
+)
+
+
+def _first_recording_url(section):
+    if not isinstance(section, dict):
+        return None
+
+    for key in RECORDING_KEYS:
+        value = section.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+
+    return None
+
+
+def extract_recording_url(payload):
+    """
+    Find the recording URL in a CDR webhook payload.
+
+    Vendors send it at the top level, inside call_details/customer_details,
+    or inside agent_details - handle all of those shapes.
+    """
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except (ValueError, TypeError):
+            return None
+
+    if not isinstance(payload, dict):
+        return None
+
+    url = _first_recording_url(payload)
+    if url:
+        return url
+
+    for section in ("call_details", "customer_details"):
+        url = _first_recording_url(payload.get(section))
+        if url:
+            return url
+
+    agents = payload.get("agent_details") or []
+    if isinstance(agents, dict):
+        agents = [agents]
+
+    if isinstance(agents, list):
+        for agent in agents:
+            url = _first_recording_url(agent)
+            if url:
+                return url
+
+    return None
+
+
 # =========================
 # WEBHOOK API
 # =========================
@@ -406,9 +464,7 @@ async def save_cdr(
                 or call_details.get("remarks"),
 
             "recording":
-                data.get("recording")
-                or call_details.get("recording_path")
-                or customer_details.get("recording_path"),
+                extract_recording_url(data),
 
             "disconnected_by":
                 data.get("disconnected_by")
@@ -625,7 +681,8 @@ def c2p_cdr(
                 sub_disposition_4,
                 sub_disposition_5,
                 recording,
-                remark
+                remark,
+                custom_field_data
             FROM cdr_webhook_logs
             WHERE DATE(date_time) BETWEEN :start_date AND :end_date
         """
@@ -665,6 +722,17 @@ def c2p_cdr(
             row = dict(record)
 
             recording_url = row.get("recording")
+
+            # ✅ Older rows were saved before agent_details.recording was read.
+            # Recover it from the stored webhook payload for existing records.
+            if not recording_url:
+                recording_url = extract_recording_url(
+                    row.get("custom_field_data")
+                )
+                if recording_url:
+                    row["recording"] = recording_url
+
+            row.pop("custom_field_data", None)
 
             if recording_url and "192.168.3.8" in recording_url:
 
