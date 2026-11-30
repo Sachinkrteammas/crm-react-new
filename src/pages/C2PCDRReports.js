@@ -177,6 +177,8 @@ const C2PCDRReports = () => {
       "DID CLID": item.did_clid,
       "DateTime": item.date_time,
       "Duration": item.duration,
+      "Call Start Time": item.call_start_time?.replace("T", " "),
+      "Call End Time": item.call_end_time?.replace("T", " "),
       "Queue Name": item.queue_name,
       "Call Direction": item.call_direction,
       "Call Status": item.call_status,
@@ -466,6 +468,8 @@ const C2PCDRReports = () => {
                   <th>DID CLID</th>
                   <th>Created On</th>
                   <th>Duration (Sec.)</th>
+                  <th>Call Start Time</th>
+                  <th>Call End Time</th>
                   <th>Queue Name</th>
                   <th>Call Direction</th>
                   <th>Call Status</th>
@@ -490,6 +494,8 @@ const C2PCDRReports = () => {
                       <td>{item.did_clid}</td>
                       <td>{item.date_time}</td>
                       <td>{item.duration}</td>
+                      <td>{item.call_start_time?.replace("T", " ") || "-"}</td>
+                      <td>{item.call_end_time?.replace("T", " ") || "-"}</td>
                       <td>{item.queue_name}</td>
                       <td>{item.call_direction}</td>
                       <td>{item.call_status}</td>
@@ -538,7 +544,7 @@ const C2PCDRReports = () => {
                 ) : (
                   <tr>
                     <td
-                      colSpan="13"
+                      colSpan="16"
                       className="text-center"
                     >
                       No Data Found

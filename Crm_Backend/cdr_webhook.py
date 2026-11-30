@@ -188,6 +188,12 @@ def extract_recording_url(payload):
 
     return None
 
+def sec_to_hms(v):
+    try:
+        s = int(float(v))
+    except (TypeError, ValueError):
+        return None
+    return f"{s // 3600:02d}:{(s % 3600) // 60:02d}:{s % 60:02d}"
 
 # =========================
 # WEBHOOK API
@@ -253,7 +259,9 @@ async def save_cdr(
                 recording,
                 disconnected_by,
                 queue_wait_time,
-                dtmfs
+                dtmfs,
+                call_start_time,
+                call_end_time
             )
             VALUES (
                 :client_id,
@@ -297,7 +305,9 @@ async def save_cdr(
                 :recording,
                 :disconnected_by,
                 :queue_wait_time,
-                :dtmfs
+                :dtmfs,
+                :call_start_time,
+                :call_end_time
             )
         """)
 
@@ -387,7 +397,7 @@ async def save_cdr(
             "duration":
                 parse_time(data.get("duration"))
                 if data.get("duration")
-                else None,
+                else sec_to_hms(call_details.get("duration")),
 
             "total_call_duration":
                 parse_time(data.get("total_call_duration"))
@@ -477,6 +487,12 @@ async def save_cdr(
 
             "dtmfs":
                 data.get("dtmfs"),
+
+            "call_start_time":
+                parse_datetime(call_details.get("start_date_time")),
+
+            "call_end_time":
+                parse_datetime(call_details.get("end_date_time")),
         }
 
         db.execute(query, values)
@@ -666,6 +682,8 @@ def c2p_cdr(
                 did_clid,
                 created_on,
                 duration,
+                call_start_time,
+                call_end_time,
                 queue_name,
                 call_direction,
                 call_status,
